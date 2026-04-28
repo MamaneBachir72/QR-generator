@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generateur de Code QR</title>
+    <style>
+        :root {
+            --bg: #f7f1e8;
+            --panel: rgba(255, 252, 246, 0.92);
+            --ink: #1f2933;
+            --muted: #52606d;
+            --accent: #c05621;
+            --accent-dark: #9c4221;
+            --line: rgba(31, 41, 51, 0.12);
+            --success: #1f7a4c;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Georgia, "Times New Roman", serif;
+            color: var(--ink);
+            background:
+                radial-gradient(circle at top left, rgba(192, 86, 33, 0.20), transparent 28%),
+                radial-gradient(circle at bottom right, rgba(15, 118, 110, 0.18), transparent 24%),
+                linear-gradient(135deg, #f3eadf 0%, #fbf7f0 46%, #efe4d2 100%);
+            display: grid;
+            place-items: center;
+            padding: 32px 16px;
+        }
+
+        .shell {
+            width: min(1040px, 100%);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            align-items: stretch;
+        }
+
+        .card {
+            background: var(--panel);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--line);
+            border-radius: 28px;
+            padding: 28px;
+            box-shadow: 0 24px 80px rgba(82, 96, 109, 0.12);
+        }
+
+        h1 {
+            margin: 0 0 12px;
+            font-size: clamp(2rem, 4vw, 3.5rem);
+            line-height: 1.2;
+        }
+
+        p {
+            color: var(--muted);
+            line-height: 1.6;
+        }
+
+        form {
+            display: grid;
+            gap: 16px;
+        }
+
+        label {
+            display: grid;
+            gap: 8px;
+            font-weight: 600;
+        }
+
+        input,
+        textarea {
+            width: 100%;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 14px 16px;
+            font: inherit;
+            background: rgba(255, 255, 255, 0.88);
+            color: var(--ink);
+        }
+
+        textarea {
+            min-height: 160px;
+            resize: vertical;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        button {
+            border: 0;
+            border-radius: 999px;
+            padding: 14px 22px;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+        }
+
+        .primary {
+            background: var(--accent);
+            color: #fffaf5;
+        }
+
+        .secondary {
+            background: #1f2933;
+            color: #ffffff;
+        }
+
+        .error {
+            color: #9b1c1c;
+            font-weight: 600;
+        }
+
+        .preview-box {
+            display: grid;
+            gap: 18px;
+            align-content: start;
+        }
+
+        .badge {
+            display: inline-flex;
+            width: fit-content;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: rgba(31, 122, 76, 0.1);
+            color: var(--success);
+            font-weight: 700;
+        }
+
+        .qr-preview {
+            display: grid;
+            place-items: center;
+            min-height: 320px;
+            border-radius: 24px;
+            background:
+                linear-gradient(135deg, rgba(255,255,255,0.95), rgba(244, 236, 224, 0.95));
+            border: 1px dashed rgba(31, 41, 51, 0.18);
+            padding: 24px;
+        }
+
+        .qr-preview img {
+            width: min(100%, 280px);
+            height: auto;
+        }
+
+        .helper {
+            margin: 0;
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+    <main class="shell">
+        <section class="card">
+            <p class="badge">Plateforme de génération</p>
+            <h1>Créer un Code QR prêt a être téléchargé</h1>
+            <p>Entrez le contenu a encoder puis choisissez le nom du fichier image. La plateforme génère un Code QR que vous pouvez visualiser et télécharger.</p>
+
+            <form method="post" action="/">
+                {% csrf_token %}
+                <label for="data">
+                    Données a encoder
+                    <textarea id="data" name="data" placeholder="Lien, texte, numero de telephone...">{{ data_value }}</textarea>
+                </label>
+
+                <label for="image_name">
+                    Nom de l'image
+                    <input id="image_name" name="image_name" type="text" value="{{ image_name }}" placeholder="mon_qrcode">
+                </label>
+
+                {% if error_message %}
+                    <p class="error">{{ error_message }}</p>
+                {% endif %}
+
+                <div class="actions">
+                    <button class="primary" type="submit">Générer le Code QR</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card preview-box">
+            {% if png_preview %}
+                <p class="badge">Aperçu disponible</p>
+                <div class="qr-preview">
+                    <img src="data:image/png;base64,{{ png_preview }}" alt="Aperçu du Code QR généré">
+                </div>
+                <p class="helper">Nom du fichier : <strong>{{ download_name }}</strong></p>
+                <form method="post" action="{% url 'download_qr' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="data" value="{{ data_value }}">
+                    <input type="hidden" name="image_name" value="{{ image_name }}">
+                    <button class="secondary" type="submit">Télécharger l'image</button>
+                </form>
+            {% else %}
+                <p class="badge">Aperçu en attente</p>
+                <div class="qr-preview">
+                    <p class="helper">Le Code QR apparaitra ici aprés generation.</p>
+                </div>
+                <p class="helper">Le fichier téléchargé portera le nom que vous aurez saisi.</p>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>
